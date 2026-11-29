@@ -9,7 +9,16 @@ interface UserSession {
 }
 
 const sessions = new Map<number, UserSession>();
-const SESSION_TTL_MS = 2 * 60 * 60 * 1000; // 2 hours
+export const SESSION_TTL_MS = 2 * 60 * 60 * 1000; // 2 hours
+
+/** Pure expiry check, exported for tests: a session is stale when its last activity is older than the TTL. */
+export function isSessionExpired(lastActive: number, now: number = Date.now()): boolean {
+  return now - lastActive > SESSION_TTL_MS;
+}
+
+export function getSessionCount(): number {
+  return sessions.size;
+}
 
 export function getSession(userId: number): UserSession {
   const existing = sessions.get(userId);
@@ -28,6 +37,17 @@ export function getSession(userId: number): UserSession {
 
 export function clearSession(userId: number): void {
   sessions.delete(userId);
+}
+
+/**
+ * Remove every active session (all users). Used by the admin-only /clearall
+ * command. Returns the number of sessions removed. In-memory only: sessions
+ * are per-process, so a restart clears them too.
+ */
+export function clearAllSessions(): number {
+  const count = sessions.size;
+  sessions.clear();
+  return count;
 }
 
 export function setMode(userId: number, mode: "detailed" | "concise"): void {
@@ -61,7 +81,7 @@ export function addMessage(
 setInterval(() => {
   const now = Date.now();
   for (const [userId, session] of sessions.entries()) {
-    if (now - session.lastActive > SESSION_TTL_MS) {
+    if (isSessionExpired(session.lastActive, now)) {
       sessions.delete(userId);
     }
   }

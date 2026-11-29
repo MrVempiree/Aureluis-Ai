@@ -140,9 +140,10 @@ The bot uses long polling, so you can develop against real Telegram without a pu
 ```bash
 pnpm run typecheck
 pnpm run build
+pnpm test
 ```
 
-There is currently **no automated test suite** — that is a known gap, and adding one is a genuinely useful contribution. If you add tests, keep the setup minimal; this project deliberately avoids heavyweight frameworks.
+There is a Vitest suite for the bot (`artifacts/api-server/src/bot/__tests__/`, 26 tests). Run it with `pnpm test` and keep it green; new bot helpers should ship with tests.
 
 If you modify `lib/api-spec/openapi.yaml` or the generated API clients, regenerate them:
 
@@ -187,7 +188,7 @@ Use the imperative mood: `Add Groq retry backoff`, not `Added` or `adds`. Keep t
 - **2-space indentation**, double quotes, semicolons — matching the existing files.
 - **ESM imports** with the `.js` extension in source (`import { logger } from "../lib/logger.js"`), since the API server bundles as ESM.
 - **Relative imports inside a package**, `@workspace/*` imports across packages.
-- **Keep internal package names** (`@workspace/api-server`, `@workspace/db`, …) as they are. Renaming them is a breaking change with no functional benefit.
+- **Keep internal package names** (`@workspace/api-server`, `@workspace/api-zod`, …) as they are. Renaming them is a breaking change with no functional benefit.
 - **Comment the *why*, not the *what*.** The code should read clearly without comments restating it.
 - **Do not rewrite the system prompt wholesale** in a drive-by change. It is a deliberate product decision, and a rewrite deserves its own PR with discussion.
 
@@ -225,12 +226,9 @@ If your change fixes a vulnerability, please describe the issue generically in t
 
 Looking for something to start on? These are all real, self-contained improvements:
 
-- **Fix the pre-existing typecheck errors.** `artifacts/api-server/src/bot/index.ts` has `TelegramBot` used as a namespace, an unknown `disable_web_page_preview` option, and an undefined `MAIN_MENU_KEYBOARD`. These break `pnpm run typecheck`.
-- **Make `/clearall` actually clear sessions.** The handler acknowledges but does not reset anything. Add a `clearAllSessions()` to `bot/session.ts` and call it.
 - **Register admin commands with Telegram.** `setMyCommands` currently lists only public commands, so admin commands are undiscoverable in the Telegram UI.
 - **Stream the file download instead of buffering it.** `bot/fileReader.ts` calls `arrayBuffer()` before enforcing the 512 KB limit; enforce the cap while reading so oversized uploads are rejected early.
-- **Add a minimal test suite.** Even a handful of `node:test` cases for `parseAdminIds`, `extractCodeFiles`, and `splitMessage` would close a real gap.
-- **Wire the database scaffolding.** `lib/db` has no tables and the API never imports it. Defining a schema and a persistence layer for user records would be a substantial but valuable contribution.
+- **Add persistent storage.** Sessions, bans, and logs are in-memory today; the old `lib/db` scaffolding was removed because it defined no tables and was never imported. Designing a real persistence layer for user records would be a substantial but valuable contribution.
 
 ---
 

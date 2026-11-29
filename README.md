@@ -507,18 +507,16 @@ Third-party components retain their own licenses — notably the shadcn/ui compo
 
 Being explicit about what this build does **not** do:
 
-- **No persistent storage.** Sessions, user records, bans, and conversation logs are all in-memory and vanish on restart. The `lib/db` package is Drizzle/PostgreSQL **scaffolding only** — the API server never imports it, and there are no tables defined yet.
-- **No database is required.** `DATABASE_URL` is not read by the running application. `lib/db` throws if imported without it, but nothing in the live import graph touches it.
+- **No persistent storage.** Sessions, user records, bans, and conversation logs are all in-memory and vanish on restart. There is no database layer: the former `lib/db` Drizzle/PostgreSQL scaffolding (no tables, never imported) was removed.
+- **No database is required.** `DATABASE_URL` is not read by the running application.
 - **Binary uploads are not analyzed.** Only the filename and MIME type are surfaced. No disassembly, no hashing, no sandboxing.
 - **The mockup sandbox is a component preview environment**, not a customer-facing chat UI. Its generated component map (`src/.generated/mockup-components.ts`) is currently empty, so `/preview/<name>` has nothing to render until components are registered.
-- **`/clearall` does not actually clear sessions.** The handler acknowledges the command but does not yet call a session-reset routine. Use `/clear` per user until this is implemented.
+- **Automated test suite.** `artifacts/api-server/src/bot/__tests__/` holds a Vitest suite (26 tests) covering sessions, admin checks, provider selection, and code-file extraction. Run it with `pnpm test`.
 - **`/addadmin` is not in the command menu.** It exists as an admin-only handler that adds an ID to the runtime set, but it resets on restart. Add admins to `ADMIN_IDS` instead.
 - **The Telegram command menu does not list admin commands.** Admin commands are reachable by typing them, but only the public commands are registered via `setMyCommands`.
-- **No automated test suite.** The project ships no `test` script. Verification is `pnpm run typecheck` and `pnpm run build`.
 - **The API has a single route** and no authentication layer.
 - **No webhook support** — long polling only.
 - **Rate limits follow the provider.** Free-tier Gemini and Groq keys will throttle under load; the bot falls back automatically but may still return a rate-limit message.
-- **Typecheck currently reports pre-existing errors** in `artifacts/api-server/src/bot/index.ts` (TelegramBot used as a namespace, an unknown `disable_web_page_preview` option, and an undefined `MAIN_MENU_KEYBOARD`). These are unrelated to the rename and are left as-is. The esbuild production bundle — which is what Render actually deploys — builds successfully.
 
 ---
 

@@ -28,6 +28,8 @@ const GEMINI_SAFETY_SETTINGS = [
 const CONCISE_SUFFIX =
   "\n\nRespond concisely and directly. Limit to essential information only.";
 
+export type AIProvider = "openai" | "groq" | "gemini";
+
 // ── Provider key status (for /status command) ────────────────────────────────
 export function getProviderStatus() {
   return {
@@ -35,6 +37,18 @@ export function getProviderStatus() {
     gemini: !!process.env.GEMINI_API_KEY,
     openai: !!process.env.OPENROUTER_API_KEY,
   };
+}
+
+export type ProviderStatus = ReturnType<typeof getProviderStatus>;
+
+/**
+ * Pure fallback selection: configured providers in priority order,
+ * Gemini first (1M free tokens/min) → Groq → OpenRouter.
+ * Unconfigured providers are skipped; with none configured the result is [].
+ */
+export function selectProviders(status: ProviderStatus): AIProvider[] {
+  const order: AIProvider[] = ["gemini", "groq", "openai"];
+  return order.filter((provider) => status[provider]);
 }
 
 // ── Live ping (for /ping command) ────────────────────────────────────────────
@@ -219,8 +233,6 @@ async function tryOpenAI(
 
 // ── Main export ───────────────────────────────────────────────────────────────
 
-export type AIProvider = "openai" | "groq" | "gemini";
-
 export async function askAI(
   userId: number,
   userMessage: string,
@@ -247,12 +259,15 @@ export async function askAI(
     ...session.messages,
   ];
 
-  // Gemini first (1M free tokens/min) → Groq → OpenAI
-  const providers: Array<{ name: AIProvider; fn: () => Promise<string> }> = [
-    { name: "gemini", fn: () => tryGemini(systemContent, session.messages, fullUserMessage) },
-    { name: "groq",   fn: () => tryGroq(messages, maxTokens) },
-    { name: "openai", fn: () => tryOpenAI(messages, maxTokens) },
-  ];
+  // Gemini first (1M free tokens/min) → Groq → OpenAI, skipping any provider
+  // whose key is not configured (see selectProviders).
+  const fns: Record<AIProvider, () => Promise<string>> = {
+    gemini: () => tryGemini(systemContent, session.messages, fullUserMessage),
+    groq:   () => tryGroq(messages, maxTokens),
+    openai: () => tryOpenAI(messages, maxTokens),
+  };
+  const providers: Array<{ name: AIProvider; fn: () => Promise<string> }> =
+    selectProviders(getProviderStatus()).map((name) => ({ name, fn: fns[name] }));
 
   let lastError: unknown;
   for (const provider of providers) {

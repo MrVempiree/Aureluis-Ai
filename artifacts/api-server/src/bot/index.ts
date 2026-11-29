@@ -1,9 +1,14 @@
 import TelegramBot from "node-telegram-bot-api";
+import type {
+  InlineKeyboardMarkup,
+  Message,
+  SendMessageParams,
+} from "node-telegram-bot-api";
 import { logger } from "../lib/logger.js";
 import { COMMANDS, START_MESSAGE, HELP_MESSAGE, ADMIN_HELP_MESSAGE } from "./commands.js";
 import { askAI, getProviderStatus, pingProviders, type AIProvider } from "./ai.js";
 import {
-  clearSession, setMode, getSession,
+  clearSession, clearAllSessions, setMode, getSession,
   setLastBotMessage, getLastBotMessageId,
 } from "./session.js";
 import { formatForTelegram, splitMessage, stripHtml } from "./formatter.js";
@@ -19,9 +24,28 @@ import { readTelegramFile } from "./fileReader.js";
 
 // ── Keyboards ────────────────────────────────────────────────────────────────
 
-const HELP_KEYBOARD: TelegramBot.InlineKeyboardMarkup = {
+const HELP_KEYBOARD: InlineKeyboardMarkup = {
   inline_keyboard: [
     [{ text: `All Commands — /help`, callback_data: "cmd_help" }],
+  ],
+};
+
+// Main menu shown by the "cmd_start" callback. Every callback_data here is
+// handled in the callback_query handler below (buttonMap, cmd_help, cmd_clear).
+const MAIN_MENU_KEYBOARD: InlineKeyboardMarkup = {
+  inline_keyboard: [
+    [
+      { text: `${E.terminal} Code Writer`, callback_data: "cmd_code" },
+      { text: `${E.skull} Malware Research`, callback_data: "cmd_malware" },
+    ],
+    [
+      { text: `${E.eye} Phishing Detector`, callback_data: "cmd_phishing" },
+      { text: `${E.globe} Website Scanner`, callback_data: "cmd_scan" },
+    ],
+    [
+      { text: `All Commands — /help`, callback_data: "cmd_help" },
+      { text: `${E.check} Clear History`, callback_data: "cmd_clear" },
+    ],
   ],
 };
 
@@ -71,26 +95,26 @@ export function startBot(): TelegramBot | null {
     chatId: number,
     userId: number,
     text: string,
-    keyboard?: TelegramBot.InlineKeyboardMarkup,
+    keyboard?: InlineKeyboardMarkup,
   ): Promise<void> {
     await deleteLastBotMsg(chatId, userId);
     const formatted = formatForTelegram(text);
     const chunks = splitMessage(formatted);
     let lastMsgId = 0;
     for (let i = 0; i < chunks.length; i++) {
-      const opts: TelegramBot.SendMessageOptions = {
+      const opts: Omit<SendMessageParams, "chat_id" | "text"> = {
         parse_mode: "HTML",
-        disable_web_page_preview: true,
+        link_preview_options: { is_disabled: true },
       };
       if (i === chunks.length - 1 && keyboard) opts.reply_markup = keyboard;
-      let sent: TelegramBot.Message;
+      let sent: Message;
       try {
         sent = await bot.sendMessage(chatId, chunks[i], opts);
       } catch (htmlErr: unknown) {
         // If Telegram rejects the HTML, fall back to plain text
         const e = htmlErr as { message?: string };
         if (e.message?.includes("can't parse entities") || e.message?.includes("Bad Request")) {
-          const plainOpts: TelegramBot.SendMessageOptions = { disable_web_page_preview: true };
+          const plainOpts: Omit<SendMessageParams, "chat_id" | "text"> = { link_preview_options: { is_disabled: true } };
           if (i === chunks.length - 1 && keyboard) plainOpts.reply_markup = keyboard;
           sent = await bot.sendMessage(chatId, stripHtml(chunks[i]), plainOpts);
         } else {
@@ -297,7 +321,7 @@ export function startBot(): TelegramBot | null {
     await deleteLastBotMsg(chatId, userId);
     const sent = await bot.sendMessage(chatId, START_MESSAGE, {
       parse_mode: "HTML",
-      disable_web_page_preview: true,
+      link_preview_options: { is_disabled: true },
     });
     setLastBotMessage(userId, sent.message_id);
   });
@@ -311,7 +335,7 @@ export function startBot(): TelegramBot | null {
     await deleteLastBotMsg(chatId, userId);
     const sent = await bot.sendMessage(chatId, HELP_MESSAGE, {
       parse_mode: "HTML",
-      disable_web_page_preview: true,
+      link_preview_options: { is_disabled: true },
       reply_markup: HELP_KEYBOARD,
     });
     setLastBotMessage(userId, sent.message_id);
@@ -558,7 +582,8 @@ export function startBot(): TelegramBot | null {
     const chatId = msg.chat.id;
     const userId = msg.from?.id ?? chatId;
     if (!isAdmin(userId)) { await bot.sendMessage(chatId, `${E.ban} Unauthorized.`, { parse_mode: "HTML" }); return; }
-    await bot.sendMessage(chatId, `${E.check} All sessions cleared.`, { parse_mode: "HTML" });
+    const cleared = clearAllSessions();
+    await bot.sendMessage(chatId, `${E.check} All sessions cleared. <b>${cleared}</b> active session(s) removed.`, { parse_mode: "HTML" });
   });
 
   bot.onText(/^\/addadmin(?:\s+(\d+))?/, async (msg, match) => {
@@ -613,7 +638,7 @@ export function startBot(): TelegramBot | null {
       if (msgId) await tryDelete(chatId, msgId);
       const sent = await bot.sendMessage(chatId, START_MESSAGE, {
         parse_mode: "HTML",
-        disable_web_page_preview: true,
+        link_preview_options: { is_disabled: true },
         reply_markup: MAIN_MENU_KEYBOARD,
       });
       setLastBotMessage(userId, sent.message_id);
@@ -624,7 +649,7 @@ export function startBot(): TelegramBot | null {
       if (msgId) await tryDelete(chatId, msgId);
       const sent = await bot.sendMessage(chatId, HELP_MESSAGE, {
         parse_mode: "HTML",
-        disable_web_page_preview: true,
+        link_preview_options: { is_disabled: true },
         reply_markup: HELP_KEYBOARD,
       });
       setLastBotMessage(userId, sent.message_id);

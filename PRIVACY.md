@@ -48,7 +48,7 @@ All of it lives in the Node.js process's memory.
 - the entire administrator conversation log,
 - broadcast history.
 
-This is a deliberate design property of the current build, not a bug that can be worked around. If you need persistence, you would have to add a database layer — the `lib/db` package in this repository is scaffolding for exactly that and is not wired into the running application.
+This is a deliberate design property of the current build, not a bug that can be worked around. If you need persistence, you would have to add a database layer — there is none in the repository today (the former `lib/db` scaffolding was removed because it defined no tables and was never imported).
 
 ---
 
