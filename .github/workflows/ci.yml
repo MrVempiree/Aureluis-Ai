@@ -1,0 +1,47 @@
+name: CI
+
+# NOTE: this file is staged for the maintainer to enable by copying it to
+# .github/workflows/ci.yml (the GitHub App used for automation lacks the
+# `workflows` permission, so it cannot be pushed via the API).
+# It runs the repo's real checks: the api-server Vitest suite (26 tests),
+# full-workspace typecheck, and the production build.
+# No live Telegram test is included: that needs real bot/provider keys.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Run tests
+        run: pnpm test
+
+      - name: Typecheck
+        run: pnpm run typecheck
+
+      - name: Build
+        run: pnpm run build
