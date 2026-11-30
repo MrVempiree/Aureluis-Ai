@@ -111,7 +111,7 @@ Gemini  ──fail/rate-limit──▶  Groq  ──fail/rate-limit──▶  Op
 - Each provider is tried in turn. A failure or a `429` moves to the next one automatically.
 - Rate-limited requests are retried once after a 5-second pause before falling through.
 - Gemini tries three model IDs in descending order, so a single retired model does not break the provider.
-- Gemini requests are sent with explicit `BLOCK_NONE` thresholds across all four harm categories, as configured in `artifacts/api-server/src/bot/ai.ts`. Review that file before deploying if you need stricter provider-side filtering.
+- Gemini requests use the provider's default safety settings (no thresholds are overridden in `artifacts/api-server/src/bot/ai.ts`). A provider refusal is returned to the user as the answer; it is not routed around by falling through to another provider.
 
 ### Token budget
 
@@ -139,18 +139,15 @@ Output length is capped by mode to stay within Groq's free-tier throughput:
 | `/status` | Which AI providers are configured |
 | `/ping` | Live latency test across all providers |
 | `/code` | Write code in any language |
-| `/malware` | Malware analysis, detection rules and defensive research |
-| `/phishpage` | Phishing-awareness demonstrations and analysis |
-| `/hacktools` | Authorized security testing and defensive tooling |
+| `/hacktools` | Defensive / authorised-testing tooling |
 | `/findgroups` | Legitimate security communities and public resources |
-| `/scam` | Scam detection, red flags and awareness education |
+| `/scam` | Scam awareness: spot the red flags |
 | `/leaks` | Breach analysis and defensive incident response |
 | `/learn` | Programming and security education |
-| `/sourcecode` | Educational and defensive source references |
 | `/autoscript` | Defensive automation, log analysis and monitoring scripts |
 | `/analyze` | Analyze code, files or suspicious samples |
-| `/scan` | Authorized security assessment guidance |
-| `/exploit` | Vulnerability education and controlled-lab reproduction |
+| `/scan` | Authorised security assessment guidance |
+| `/exploit` | Vulnerability research, patching and detection (no working exploit code) |
 | `/obfuscate` | Analyze and deobfuscate code |
 | `/ctf` | Solve legitimate CTF challenges |
 | `/resources` | Reliable public learning resources |
@@ -226,7 +223,7 @@ The Express 5 server exposes one public route under the `/api` prefix.
 ### `GET /api/healthz`
 
 ```json
-{ "status": "healthy" }
+{ "status": "ok" }
 ```
 
 Used by Render's health check and suitable for uptime monitoring. The route contract is defined in `lib/api-spec/openapi.yaml` and the generated Zod/Orval clients live under `lib/api-zod` and `lib/api-client-react`.
@@ -263,7 +260,6 @@ Aureluis-Ai/
 │   ├── api-spec/                # OpenAPI spec + Orval codegen config
 │   ├── api-zod/                 # Generated Zod schemas
 │   ├── api-client-react/        # Generated React API client
-│   └── db/                      # PostgreSQL + Drizzle scaffolding
 ├── scripts/                     # Workspace utility scripts
 ├── .env.example                 # Safe placeholder configuration
 ├── render.yaml                  # Render deployment blueprint
@@ -417,7 +413,7 @@ This project is designed to be self-hosted, so **you** are the operator of recor
 - **Every admin command is authorized.** `/stats`, `/users`, `/logs`, `/userlog`, `/ban`, `/unban`, `/broadcast`, `/boton`, `/botoff` and `/clearall` all check the sender ID before acting. Privilege escalation is not available to regular users.
 - **Private by default.** The bot is admin-only until `/boton` is explicitly issued.
 - **Banned users are denied**, including in public mode.
-- **Provider thresholds are explicit.** Gemini is configured with `BLOCK_NONE` in `artifacts/api-server/src/bot/ai.ts`; operators who need stricter filtering should adjust that file themselves.
+- **Provider safety settings are defaults.** Gemini uses its default safety settings (nothing is overridden in `artifacts/api-server/src/bot/ai.ts`), and a provider refusal is returned to the user rather than routed around via another provider.
 - **Uploads are bounded** to 512 KB and treated as untrusted data, never as executable content.
 - **Supply-chain hardening.** `pnpm-workspace.yaml` enforces a 24-hour minimum release age for npm packages, pins the esbuild version, and strips non-target platform binaries.
 - **Dependency pin.** `pnpm install --frozen-lockfile` guarantees the reviewed dependency graph is what gets installed.

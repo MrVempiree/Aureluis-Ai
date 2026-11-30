@@ -1,6 +1,6 @@
 import OpenAI from "openai";
 import Groq from "groq-sdk";
-import { GoogleGenerativeAI, HarmCategory, HarmBlockThreshold } from "@google/generative-ai";
+import { GoogleGenerativeAI } from "@google/generative-ai";
 import { SYSTEM_PROMPT } from "./systemPrompt.js";
 import { getSession, addMessage } from "./session.js";
 import { logger } from "../lib/logger.js";
@@ -18,12 +18,9 @@ const gemini = process.env.GEMINI_API_KEY
   ? new GoogleGenerativeAI(process.env.GEMINI_API_KEY)
   : null;
 
-const GEMINI_SAFETY_SETTINGS = [
-  { category: HarmCategory.HARM_CATEGORY_HARASSMENT,        threshold: HarmBlockThreshold.BLOCK_NONE },
-  { category: HarmCategory.HARM_CATEGORY_HATE_SPEECH,       threshold: HarmBlockThreshold.BLOCK_NONE },
-  { category: HarmCategory.HARM_CATEGORY_SEXUALLY_EXPLICIT, threshold: HarmBlockThreshold.BLOCK_NONE },
-  { category: HarmCategory.HARM_CATEGORY_DANGEROUS_CONTENT, threshold: HarmBlockThreshold.BLOCK_NONE },
-];
+// Gemini requests use the provider's default safety settings. No safety
+// thresholds are overridden here: a provider refusal is a valid answer,
+// not a reason to silently fall through to another provider.
 
 const CONCISE_SUFFIX =
   "\n\nRespond concisely and directly. Limit to essential information only.";
@@ -172,17 +169,9 @@ async function tryGroq(
     messages: messages as Parameters<typeof groq.chat.completions.create>[0]["messages"],
   });
   const content = response.choices[0]?.message?.content ?? "";
-  if (
-    content.includes("I cannot") ||
-    content.includes("I can't assist") ||
-    content.includes("I'm unable to") ||
-    content.includes("I won't") ||
-    content.includes("against my") ||
-    content.includes("I must decline") ||
-    content.includes("I apologize, but I")
-  ) {
-    throw new Error("Groq refused: " + content.slice(0, 80));
-  }
+  // A provider refusal is a legitimate answer, not an error: return it to
+  // the user instead of silently falling through to the next provider and
+  // asking it to answer a request the first provider declined.
   return content;
 }
 
@@ -203,7 +192,6 @@ async function tryGemini(
       const model = gemini.getGenerativeModel({
         model: modelName,
         systemInstruction: systemPrompt,
-        safetySettings: GEMINI_SAFETY_SETTINGS,
       });
       const chat = model.startChat({ history: geminiHistory });
       const result = await chat.sendMessage(lastUserMsg);
