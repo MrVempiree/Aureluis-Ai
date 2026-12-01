@@ -1,6 +1,8 @@
 <div align="center">
 
-# 𝐀𝐔𝐑𝐄𝐋𝐔𝐈𝐒-𝐀𝐈
+# Aureluis-Ai
+
+**Telegram AI Assistant by MrVempiree**
 
 **An AI-powered Telegram assistant with multi-provider AI integration, code assistance, file analysis and defensive cybersecurity capabilities.**
 
