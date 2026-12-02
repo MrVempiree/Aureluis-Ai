@@ -431,7 +431,7 @@ This project is designed to be self-hosted, so **you** are the operator of recor
 
 See [PRIVACY.md](PRIVACY.md) for the full policy.
 
-In short: the bot stores Telegram IDs, usernames, first names, message counts, and conversation history **in memory only**. Everything is lost on restart. Prompts and context are sent to the configured AI providers, which process them under their own policies.
+In short: most of what the bot tracks — Telegram IDs, usernames, first names, message counts, bans, the admin conversation log (last 200 exchanges) and broadcast history — lives **in memory only** and is lost on restart. The exception is **conversation sessions** (your last 40 messages with the bot): by default they are persisted to `data/sessions.json` so they **survive a restart**, expiring after 2 hours of inactivity; `/clear` deletes your session from disk as well as memory, and `/clearall` (admin) clears every session from disk too. Set `SESSION_STORE_PATH` empty to disable persistence entirely and keep sessions memory-only. Prompts and context are sent to the configured AI providers, which process them under their own policies.
 
 ---
 
