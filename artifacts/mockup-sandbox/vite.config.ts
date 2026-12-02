@@ -7,24 +7,20 @@ import { mockupPreviewPlugin } from "./mockupPreviewPlugin";
 
 const rawPort = process.env.PORT;
 
-if (!rawPort) {
-  throw new Error(
-    "PORT environment variable is required but was not provided.",
-  );
-}
+// Default to 3000 when PORT is not set (e.g. CI builds); an explicitly
+// provided value is still validated below.
+const port = rawPort === undefined ? 3000 : Number(rawPort);
 
-const port = Number(rawPort);
-
-if (Number.isNaN(port) || port <= 0) {
+if (rawPort !== undefined && (Number.isNaN(port) || port <= 0)) {
   throw new Error(`Invalid PORT value: "${rawPort}"`);
 }
 
-const basePath = process.env.BASE_PATH;
+// Default to "/" when BASE_PATH is not set (e.g. CI builds); an explicitly
+// provided value must start with "/".
+const basePath = process.env.BASE_PATH ?? "/";
 
-if (!basePath) {
-  throw new Error(
-    "BASE_PATH environment variable is required but was not provided.",
-  );
+if (basePath !== "/" && !basePath.startsWith("/")) {
+  throw new Error(`Invalid BASE_PATH value: "${basePath}"`);
 }
 
 export default defineConfig({
