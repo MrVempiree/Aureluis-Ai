@@ -64,7 +64,13 @@ function escapeBareAngles(html: string): string {
   });
 }
 
-function escapeHtml(text: string): string {
+/**
+ * Escape raw text for safe interpolation into a Telegram HTML message.
+ * Use this for any user-controlled value (e.g. an uploaded file's name)
+ * before embedding it in `<code>…</code>` or other markup — otherwise a
+ * crafted value could inject formatting or links into the bot's reply.
+ */
+export function escapeHtml(text: string): string {
   return text
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")

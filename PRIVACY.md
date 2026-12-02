@@ -18,37 +18,34 @@ When you interact with the bot, the following is handled:
 | Telegram username | In-memory user map | Display a readable name in admin user lists |
 | Telegram first name | In-memory user map | Display a readable name in admin user lists |
 | Message count and last-seen timestamp | In-memory user map | `/stats` and `/users` |
-| Your messages and the bot's replies | In-memory session + conversation log | Maintain conversation context; admin review |
+| Your messages and the bot's replies | Persisted session file (`data/sessions.json`) + in-memory conversation log | Maintain conversation context; admin review |
 | Broadcast messages you receive | In-memory broadcast log | Record what was sent |
 | Uploaded file names, MIME types and text content | Sent to the AI provider for that request | Answer questions about the file |
 
 ---
 
-## What is stored in memory
+## What is stored in memory — and what is stored on disk
 
-Everything. Aureluis-Ai has **no database**.
+Aureluis-Ai has **no database**. Almost everything lives in the Node.js process's memory — except conversation sessions, which are persisted to a local JSON file (`data/sessions.json`, overridable with `SESSION_STORE_PATH`) so they survive restarts.
 
-- **User records** — Telegram ID, username, first name, message count, last seen.
-- **Ban list** — banned Telegram IDs.
-- **Conversation sessions** — the last 40 messages per user, expiring after 2 hours of inactivity.
-- **Conversation logs** — up to **200** question/answer pairs, accessible to administrators.
-- **Broadcast history** — up to **50** broadcast records; `/logs`-style views show the most recent few.
-
-All of it lives in the Node.js process's memory.
+- **User records** — Telegram ID, username, first name, message count, last seen. (Memory only.)
+- **Ban list** — banned Telegram IDs. (Memory only.)
+- **Conversation sessions** — the last 40 messages per user, expiring after 2 hours of inactivity. **Persisted to disk**; `/clear` removes your session from disk as well as memory.
+- **Conversation logs** — up to **200** question/answer pairs, accessible to administrators. (Memory only.)
+- **Broadcast history** — up to **50** broadcast records; `/logs`-style views show the most recent few. (Memory only.)
 
 ---
 
 ## What is lost on restart
 
-**Everything above.** A redeploy, crash, or container restart wipes:
+Almost everything above. A redeploy, crash, or container restart wipes:
 
 - all user tracking records,
 - all bans and unbans,
-- all conversation sessions and history,
 - the entire administrator conversation log,
 - broadcast history.
 
-This is a deliberate design property of the current build, not a bug that can be worked around. If you need persistence, you would have to add a database layer — there is none in the repository today (the former `lib/db` scaffolding was removed because it defined no tables and was never imported).
+**Conversation sessions are the exception: they are persisted to disk and survive a restart** (until they expire after 2 hours of inactivity, or you delete them with `/clear`).
 
 ---
 
@@ -95,12 +92,12 @@ Consequences you should understand:
 
 ## Data deletion limitations
 
-Because storage is in-memory, deletion is mostly automatic:
+Because most storage is in-memory, deletion is mostly automatic:
 
 | Action | Effect |
 |--------|--------|
-| `/clear` | Removes that user's session history |
-| Process restart / redeploy | Removes **all** user data, logs, bans and sessions |
+| `/clear` | Removes that user's session history (from disk as well as memory) |
+| Process restart / redeploy | Removes all user data, logs and bans; conversation sessions **survive** (persisted to disk) |
 | `/unban <id>` | Removes the ban entry |
 
 What cannot be done from inside the bot:
@@ -119,7 +116,7 @@ Aureluis-Ai does **not**:
 - read your contacts, location, or Telegram profile photo,
 - track you across websites or build an advertising profile,
 - use third-party analytics, advertising or tracking pixels,
-- persist anything to disk or to an external database.
+- persist anything to an external database (conversation sessions are persisted only to a local JSON file on the operator's own server — see above).
 
 ---
 

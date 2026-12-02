@@ -143,7 +143,7 @@ pnpm run build
 pnpm test
 ```
 
-There is a Vitest suite for the bot (`artifacts/api-server/src/bot/__tests__/`, 26 tests). Run it with `pnpm test` and keep it green; new bot helpers should ship with tests.
+There is a Vitest suite for the bot (`artifacts/api-server/src/bot/__tests__/`, 56 tests). Run it with `pnpm test` and keep it green; new bot helpers should ship with tests.
 
 If you modify `lib/api-spec/openapi.yaml` or the generated API clients, regenerate them:
 
@@ -227,8 +227,7 @@ If your change fixes a vulnerability, please describe the issue generically in t
 Looking for something to start on? These are all real, self-contained improvements:
 
 - **Register admin commands with Telegram.** `setMyCommands` currently lists only public commands, so admin commands are undiscoverable in the Telegram UI.
-- **Stream the file download instead of buffering it.** `bot/fileReader.ts` calls `arrayBuffer()` before enforcing the 512 KB limit; enforce the cap while reading so oversized uploads are rejected early.
-- **Add persistent storage.** Sessions, bans, and logs are in-memory today; the old `lib/db` scaffolding was removed because it defined no tables and was never imported. Designing a real persistence layer for user records would be a substantial but valuable contribution.
+- **Add persistent storage for bans, user records and logs.** Conversation sessions already persist to a local JSON file; bans, user records and conversation logs are still in-memory. Designing a real persistence layer for those would be a substantial but valuable contribution.
 
 ---
 

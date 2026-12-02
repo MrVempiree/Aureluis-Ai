@@ -56,6 +56,20 @@ function isTextFile(mimeType: string | undefined, filename: string): boolean {
  *
  * Returns a formatted string to inject into the AI prompt as context.
  */
+
+/**
+ * Keep only characters that are safe inside a ```lang fence. The language
+ * tag comes from the uploaded file's extension, which the sender controls,
+ * so a value like "md\n```\n…" must never be able to break out of the
+ * fence and smuggle extra prompt text in. Anything unsafe collapses to "txt".
+ */
+export function sanitizeFenceLanguage(ext: string): string {
+  // Allowlist: letters, digits, and the tag characters used by real
+  // languages (c++, c#, f#, objective-c). Backticks and newlines — the
+  // only characters that could break out of the fence — are stripped.
+  const clean = ext.toLowerCase().replace(/[^a-z0-9_+#-]/g, "").slice(0, 20);
+  return clean === "" ? "txt" : clean;
+}
 export async function readTelegramFile(
   bot: TelegramBot,
   fileId: string,
@@ -87,15 +101,50 @@ export async function readTelegramFile(
       return `[User uploaded "${filename}" but it is too large (${Math.round(contentLength / 1024)} KB). Summarize what such a file might contain and ask the user to paste the relevant section.]`;
     }
 
-    const buffer = await res.arrayBuffer();
-    if (buffer.byteLength > MAX_BYTES) {
-      const truncated = Buffer.from(buffer).slice(0, MAX_BYTES).toString("utf-8");
-      return `[User uploaded "${filename}" — content truncated to 512 KB]\n\`\`\`${ext}\n${truncated}\n\`\`\``;
+    const buffer = await readUpToCap(res);
+    if (buffer === null) return null;
+    if (buffer.truncated) {
+      const truncated = buffer.bytes.toString("utf-8");
+      return `[User uploaded "${filename}" — content truncated to 512 KB]\n\`\`\`${sanitizeFenceLanguage(ext)}\n${truncated}\n\`\`\``;
     }
 
-    const content = Buffer.from(buffer).toString("utf-8");
-    return `[User uploaded file: "${filename}"]\n\`\`\`${ext}\n${content}\n\`\`\``;
+    const content = buffer.bytes.toString("utf-8");
+    return `[User uploaded file: "${filename}"]\n\`\`\`${sanitizeFenceLanguage(ext)}\n${content}\n\`\`\``;
   } catch {
     return null;
   }
+}
+
+/**
+ * Stream the response body, stopping as soon as MAX_BYTES is exceeded, so
+ * an oversized upload is never fully buffered in memory. Returns the bytes
+ * read and whether the body was cut short (in which case `bytes` holds
+ * exactly the first MAX_BYTES).
+ */
+async function readUpToCap(
+  res: Response,
+): Promise<{ bytes: Buffer; truncated: boolean } | null> {
+  const reader = res.body?.getReader();
+  if (!reader) return null;
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (value === undefined) break;
+      total += value.byteLength;
+      if (total > MAX_BYTES) {
+        // Keep only the head up to the cap, then stop reading.
+        const keep = MAX_BYTES - (total - value.byteLength);
+        if (keep > 0) chunks.push(value.subarray(0, keep));
+        await reader.cancel().catch(() => {});
+        return { bytes: Buffer.concat(chunks), truncated: true };
+      }
+      chunks.push(value);
+    }
+  } catch {
+    return null;
+  }
+  return { bytes: Buffer.concat(chunks), truncated: false };
 }

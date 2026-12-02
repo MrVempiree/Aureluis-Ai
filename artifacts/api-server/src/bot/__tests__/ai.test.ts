@@ -1,17 +1,26 @@
-import { describe, it, expect, afterEach } from "vitest";
+import { describe, it, expect, vi, afterEach } from "vitest";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { selectProviders, getProviderStatus } from "../ai.js";
 
+const tmpDirs: string[] = [];
+
 afterEach(() => {
+  vi.resetModules();
   delete process.env.GEMINI_API_KEY;
   delete process.env.GROQ_API_KEY;
   delete process.env.OPENROUTER_API_KEY;
+  delete process.env.SESSION_STORE_PATH;
+  for (const dir of tmpDirs.splice(0))
+    rmSync(dir, { recursive: true, force: true });
 });
 
 describe("selectProviders (fallback order)", () => {
   it("orders configured providers Gemini → Groq → OpenRouter", () => {
-    expect(
-      selectProviders({ gemini: true, groq: true, openai: true }),
-    ).toEqual(["gemini", "groq", "openai"]);
+    expect(selectProviders({ gemini: true, groq: true, openai: true })).toEqual(
+      ["gemini", "groq", "openai"],
+    );
   });
 
   it("skips unconfigured providers, keeping priority order", () => {
@@ -55,5 +64,24 @@ describe("getProviderStatus", () => {
     process.env.OPENROUTER_API_KEY = "test-openrouter-key";
     expect(getProviderStatus().openai).toBe(true);
     delete process.env.OPENAI_API_KEY;
+  });
+});
+
+describe("askAI with no providers configured", () => {
+  it("returns provider 'none' and the unavailable message instead of crediting groq", async () => {
+    // ai.ts builds its provider clients once, at module load, so re-import
+    // a fresh module with no keys set. Sessions are persisted by askAI, so
+    // point the store at a temp file too.
+    vi.resetModules();
+    delete process.env.GEMINI_API_KEY;
+    delete process.env.GROQ_API_KEY;
+    delete process.env.OPENROUTER_API_KEY;
+    const dir = mkdtempSync(join(tmpdir(), "aureluis-ai-"));
+    tmpDirs.push(dir);
+    process.env.SESSION_STORE_PATH = join(dir, "sessions.json");
+    const ai = await import("../ai.js");
+    const res = await ai.askAI(999_001, "hello");
+    expect(res.provider).toBe("none");
+    expect(res.reply).toContain("unavailable");
   });
 });

@@ -51,6 +51,10 @@ Thumbs.db
 *.log
 logs/
 
+# Runtime session store (artifacts/api-server/data/sessions.json) — local
+# conversation state only; never commit it.
+/artifacts/api-server/data/
+
 .cursor/rules/nx-rules.mdc
 .github/instructions/nx.instructions.md
 

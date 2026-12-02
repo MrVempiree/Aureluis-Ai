@@ -25,7 +25,9 @@ const gemini = process.env.GEMINI_API_KEY
 const CONCISE_SUFFIX =
   "\n\nRespond concisely and directly. Limit to essential information only.";
 
-export type AIProvider = "openai" | "groq" | "gemini";
+/** Providers that can actually answer. "none" means no provider answered. */
+export type LiveAIProvider = "openai" | "groq" | "gemini";
+export type AIProvider = LiveAIProvider | "none";
 
 // ── Provider key status (for /status command) ────────────────────────────────
 export function getProviderStatus() {
@@ -43,8 +45,8 @@ export type ProviderStatus = ReturnType<typeof getProviderStatus>;
  * Gemini first (1M free tokens/min) → Groq → OpenRouter.
  * Unconfigured providers are skipped; with none configured the result is [].
  */
-export function selectProviders(status: ProviderStatus): AIProvider[] {
-  const order: AIProvider[] = ["gemini", "groq", "openai"];
+export function selectProviders(status: ProviderStatus): LiveAIProvider[] {
+  const order: LiveAIProvider[] = ["gemini", "groq", "openai"];
   return order.filter((provider) => status[provider]);
 }
 
@@ -249,12 +251,12 @@ export async function askAI(
 
   // Gemini first (1M free tokens/min) → Groq → OpenAI, skipping any provider
   // whose key is not configured (see selectProviders).
-  const fns: Record<AIProvider, () => Promise<string>> = {
+  const fns: Record<LiveAIProvider, () => Promise<string>> = {
     gemini: () => tryGemini(systemContent, session.messages, fullUserMessage),
     groq:   () => tryGroq(messages, maxTokens),
     openai: () => tryOpenAI(messages, maxTokens),
   };
-  const providers: Array<{ name: AIProvider; fn: () => Promise<string> }> =
+  const providers: Array<{ name: LiveAIProvider; fn: () => Promise<string> }> =
     selectProviders(getProviderStatus()).map((name) => ({ name, fn: fns[name] }));
 
   let lastError: unknown;
@@ -281,11 +283,15 @@ export async function askAI(
     e?.message?.toLowerCase().includes("rate") ||
     e?.message?.toLowerCase().includes("quota");
   logger.error({ lastError }, "All AI providers failed");
+  // "none": no provider answered (none configured, or every configured one
+  // failed). Previously this reported "groq" unconditionally, which misled
+  // the /status badge and conversation logs into crediting Groq with a
+  // reply it never gave.
   return {
     reply: isRateLimit
       ? "⏳ All providers are rate-limited. Please wait 60 seconds and try again."
       : "⚠️ All AI providers are currently unavailable. Please try again in a moment.",
-    provider: "groq",
+    provider: "none",
   };
 }
 

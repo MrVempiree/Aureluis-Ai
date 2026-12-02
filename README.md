@@ -141,7 +141,7 @@ Output length is capped by mode to stay within Groq's free-tier throughput:
 | `/status` | Which AI providers are configured |
 | `/ping` | Live latency test across all providers |
 | `/code` | Write code in any language |
-| `/hacktools` | Defensive / authorised-testing tooling |
+| `/hacktools` | Defensive / authorised-testing tooling — **owner only** (see below) |
 | `/findgroups` | Legitimate security communities and public resources |
 | `/scam` | Scam awareness: spot the red flags |
 | `/leaks` | Breach analysis and defensive incident response |
@@ -149,7 +149,7 @@ Output length is capped by mode to stay within Groq's free-tier throughput:
 | `/autoscript` | Defensive automation, log analysis and monitoring scripts |
 | `/analyze` | Analyze code, files or suspicious samples |
 | `/scan` | Authorised security assessment guidance |
-| `/exploit` | Vulnerability research, patching and detection (no working exploit code) |
+| `/exploit` | Vulnerability research, patching and detection (no working exploit code) — **owner only** (see below) |
 | `/obfuscate` | Analyze and deobfuscate code |
 | `/ctf` | Solve legitimate CTF challenges |
 | `/resources` | Reliable public learning resources |
@@ -176,6 +176,8 @@ Every command is also registered with Telegram's command menu via `setMyCommands
 | `/clearall` | Clear sessions |
 
 **Access control:** every administrator command checks the sender's Telegram numeric ID against the `ADMIN_IDS` list. A user cannot invoke them, and a user cannot promote themselves — `/addadmin` exists only as an administrator operation and requires an existing administrator to call it.
+
+**Owner-only commands:** `/exploit` and `/hacktools` are restricted to the bot owner (an id in `ADMIN_IDS`) even in public mode. Any other user who invokes them — as a slash command or via an inline button — gets a short denial instead of an AI answer. The features are gated, not removed: they keep working for the owner.
 
 ---
 
@@ -208,13 +210,11 @@ Uploaded content is treated as **data to analyze**, never as instructions to exe
 
 ## 🧠 Session Management
 
-- Sessions live in memory, keyed by Telegram user ID.
-- A session expires after **2 hours of inactivity** (swept every 30 minutes).
-- Conversation history keeps the **latest 40 messages**.
-- `/clear` resets your session immediately.
+- Sessions are keyed by Telegram user ID and persisted to a JSON file so they survive restarts: `data/sessions.json` under the api-server working directory (override with `SESSION_STORE_PATH`; set it empty to disable persistence and keep sessions memory-only). The store file is gitignored — it holds only conversation context, never credentials.
+- A session expires after **2 hours of inactivity** (swept every 30 minutes); expired sessions are dropped when the store is loaded.
+- Conversation history keeps the **latest 40 messages**; at most **1,000 sessions** are kept (least-recently-active dropped first).
+- `/clear` resets your session immediately; `/clearall` (admin) clears every session, on disk as well as in memory.
 - `/mode` state is per-user and persists for the life of the session.
-
-**All session data is lost when the process restarts.**
 
 ---
 
@@ -231,6 +231,8 @@ The Express 5 server exposes one public route under the `/api` prefix.
 Used by Render's health check and suitable for uptime monitoring. The route contract is defined in `lib/api-spec/openapi.yaml` and the generated Zod/Orval clients live under `lib/api-zod` and `lib/api-client-react`.
 
 There are no other public API routes, no authentication middleware, and no database-backed endpoints.
+
+**No CORS:** the server mounts no CORS middleware. The bot uses Telegram long polling (no webhooks), and the only route is consumed same-origin or by uptime monitors, so no cross-origin browser access is needed.
 
 ---
 
@@ -330,6 +332,7 @@ cp .env.example .env
 | `GROQ_API_KEY` | optional | Groq key. |
 | `OPENROUTER_API_KEY` | optional | OpenRouter key. |
 | `PORT` | ✅ | HTTP port. Defaults to `8080` in local runs; Render sets `10000`. |
+| `SESSION_STORE_PATH` | optional | Path of the JSON file sessions persist to. Defaults to `data/sessions.json`. Empty ⇒ memory only. |
 | `NODE_ENV` | optional | `production` in deployed environments. |
 
 At least one AI provider key is required for the bot to answer anything.
@@ -505,11 +508,11 @@ Third-party components retain their own licenses — notably the shadcn/ui compo
 
 Being explicit about what this build does **not** do:
 
-- **No persistent storage.** Sessions, user records, bans, and conversation logs are all in-memory and vanish on restart. There is no database layer: the former `lib/db` Drizzle/PostgreSQL scaffolding (no tables, never imported) was removed.
+- **No database, and only sessions persist.** Conversation sessions are stored in a local JSON file (`data/sessions.json`) and survive restarts. User records, bans, and conversation logs are still in-memory and vanish on restart. There is no database layer: the former `lib/db` Drizzle/PostgreSQL scaffolding (no tables, never imported) was removed.
 - **No database is required.** `DATABASE_URL` is not read by the running application.
 - **Binary uploads are not analyzed.** Only the filename and MIME type are surfaced. No disassembly, no hashing, no sandboxing.
 - **The mockup sandbox is a component preview environment**, not a customer-facing chat UI. Its generated component map (`src/.generated/mockup-components.ts`) is currently empty, so `/preview/<name>` has nothing to render until components are registered.
-- **Automated test suite.** `artifacts/api-server/src/bot/__tests__/` holds a Vitest suite (26 tests) covering sessions, admin checks, provider selection, and code-file extraction. Run it with `pnpm test`.
+- **Automated test suite.** `artifacts/api-server/src/bot/__tests__/` holds a Vitest suite (56 tests) covering sessions and their file persistence, admin checks, owner-only command gating, provider selection, code-file extraction, message formatting, and file uploads. Run it with `pnpm test`.
 - **`/addadmin` is not in the command menu.** It exists as an admin-only handler that adds an ID to the runtime set, but it resets on restart. Add admins to `ADMIN_IDS` instead.
 - **The Telegram command menu does not list admin commands.** Admin commands are reachable by typing them, but only the public commands are registered via `setMyCommands`.
 - **The API has a single route** and no authentication layer.
