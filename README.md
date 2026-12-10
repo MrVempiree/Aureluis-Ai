@@ -26,6 +26,7 @@
 ## 📌 Table of Contents
 
 - [What is Aureluis-Ai](#-what-is-aureluis-ai)
+- [Demo](#-demo)
 - [Features](#-features)
 - [AI Provider Architecture](#-ai-provider-architecture)
 - [Commands](#-commands)
@@ -61,6 +62,36 @@ Everything runs on your own infrastructure. There is no Aureluis-Ai SaaS — you
 
 ---
 
+## 🎬 Demo
+
+An example session (illustrative transcript, not a real chat log). The bot
+runs on your own server with your own keys — see
+[Installation](#-installation).
+
+```
+👤 /start
+🤖 𝐖𝐄𝐋𝐂𝐎𝐌𝐄 𝐓𝐎 𝐀𝐔𝐑𝐄𝐋𝐔𝐈𝐒-𝐀𝐈
+   Your defensive cybersecurity assistant. Type /help to see all commands.
+
+👤 /code Python function that returns the nth Fibonacci number
+🤖 [full implementation with imports and comments, plus a provider badge]
+   📄 code.py — Python · 0.8 KB
+   💎 Aureluis-Ai Bundle — 1 file · JSON
+
+👤 /status
+🤖 Aureluis-Ai — Provider Status
+   🟢 Gemini 2.0 Flash — Configured
+   🟢 Groq Llama-3.3 — Configured
+   🔴 OpenAI GPT-4o — Not configured
+```
+
+To run it yourself: `pnpm install --frozen-lockfile`, copy `.env.example`
+to `.env`, set `TELEGRAM_BOT_TOKEN`, one provider key and `ADMIN_IDS`,
+then `pnpm --filter @workspace/api-server run dev`. The suite has
+78 automated tests (`pnpm test`).
+
+---
+
 ## ✨ Features
 
 ### Core AI
@@ -89,7 +120,6 @@ Everything runs on your own infrastructure. There is no Aureluis-Ai SaaS — you
 
 ### Platform
 - **Express 5 health endpoint** — `/api/healthz` for uptime monitors and Render.
-- **React + Vite preview sandbox** — a component preview environment in the workspace.
 - **Type-safe monorepo** — pnpm workspaces, TypeScript project references, Zod + Orval API codegen.
 
 ---
@@ -247,19 +277,28 @@ Aureluis-Ai/
 │   │   │   ├── app.ts           # Express app, middleware, routes
 │   │   │   ├── routes/          # health.ts, index.ts
 │   │   │   ├── bot/
-│   │   │   │   ├── index.ts     # Bot startup, command + upload handlers
-│   │   │   │   ├── ai.ts        # Provider clients, fallback, ping
+│   │   │   │   ├── index.ts         # Thin wiring: creates bot, registers handlers
+│   │   │   │   ├── keyboards.ts     # Inline keyboards + provider badge
+│   │   │   │   ├── commandDefs.ts   # The 14 AI command definitions (data)
+│   │   │   │   ├── buttonMap.ts     # Inline-button map (data)
+│   │   │   │   ├── reply.ts         # BotContext: reply / AI / access helpers
+│   │   │   │   ├── aiCommands.ts    # The 14 AI slash commands
+│   │   │   │   ├── basicCommands.ts # /start /help /clear /mode /status /ping /continue
+│   │   │   │   ├── adminCommands.ts # All admin-only commands
+│   │   │   │   ├── callbacks.ts     # Inline-button (callback_query) handling
+│   │   │   │   ├── messages.ts      # Document uploads + free-form messages
+│   │   │   │   ├── __tests__/       # Vitest suite (see Known Limitations)
+│   │   │   │   ├── ai.ts            # Provider clients, fallback, ping
 │   │   │   │   ├── systemPrompt.ts
-│   │   │   │   ├── commands.ts  # Command menu, welcome/help text
-│   │   │   │   ├── admin.ts     # Admin config, user tracking, logs
-│   │   │   │   ├── session.ts   # In-memory sessions
-│   │   │   │   ├── fileReader.ts # Upload handling
-│   │   │   │   ├── codeFiles.ts # Code extraction + JSON bundle
-│   │   │   │   ├── formatter.ts # Markdown → Telegram HTML
-│   │   │   │   └── emojis.ts    # Custom emoji IDs
+│   │   │   │   ├── commands.ts      # Command menu, welcome/help text
+│   │   │   │   ├── admin.ts         # Admin config, user tracking, logs
+│   │   │   │   ├── session.ts       # In-memory sessions
+│   │   │   │   ├── fileReader.ts    # Upload handling
+│   │   │   │   ├── codeFiles.ts     # Code extraction + JSON bundle
+│   │   │   │   ├── formatter.ts     # Markdown → Telegram HTML
+│   │   │   │   └── emojis.ts        # Custom emoji IDs
 │   │   │   └── lib/logger.ts    # Pino logger
 │   │   └── build.mjs            # esbuild bundler
-│   └── mockup-sandbox/          # React + Vite component preview
 ├── lib/
 │   ├── api-spec/                # OpenAPI spec + Orval codegen config
 │   ├── api-zod/                 # Generated Zod schemas
@@ -289,7 +328,6 @@ Aureluis-Ai/
 | Validation | Zod |
 | API codegen | Orval (from `openapi.yaml`) |
 | Database | PostgreSQL + Drizzle ORM *(scaffolding only)* |
-| UI sandbox | React 19, Vite 7, Tailwind CSS 4, Radix UI, shadcn/ui |
 | Bundler | esbuild |
 
 ---
@@ -349,10 +387,7 @@ Find your Telegram numeric ID by messaging [@userinfobot](https://telegram.me/us
 # Terminal 1 — API server + Telegram bot (builds first, then starts)
 pnpm --filter @workspace/api-server run dev
 
-# Terminal 2 — component preview sandbox
-pnpm --filter @workspace/mockup-sandbox run dev
-
-# Terminal 3 — typecheck everything
+# Terminal 2 — typecheck everything
 pnpm run typecheck
 ```
 
@@ -367,11 +402,8 @@ pnpm install --frozen-lockfile    # install exactly what the lockfile pins
 pnpm run typecheck                # typecheck all workspace packages
 pnpm run build                    # typecheck + build every package
 pnpm --filter @workspace/api-server run build      # bundle the API server
-pnpm --filter @workspace/mockup-sandbox run build  # build the preview sandbox
 pnpm --filter @workspace/api-spec run codegen      # regenerate API client (only after editing openapi.yaml)
 ```
-
-> **Note on the sandbox build:** `pnpm-workspace.yaml` deliberately excludes the Windows Rollup binary to keep the lockfile Linux/Replit-only. The mockup sandbox therefore builds on Linux/macOS but not natively on Windows. The API server bundles with esbuild and builds everywhere.
 
 ---
 
@@ -500,8 +532,6 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-Third-party components retain their own licenses — notably the shadcn/ui components in `artifacts/mockup-sandbox` (MIT, © shadcn) and Radix UI primitives (MIT, © WorkOS). Their copyright is not replaced by the project owner.
-
 ---
 
 ## ⚠️ Known Limitations
@@ -511,8 +541,7 @@ Being explicit about what this build does **not** do:
 - **No database, and only sessions persist.** Conversation sessions are stored in a local JSON file (`data/sessions.json`) and survive restarts. User records, bans, and conversation logs are still in-memory and vanish on restart. There is no database layer: the former `lib/db` Drizzle/PostgreSQL scaffolding (no tables, never imported) was removed.
 - **No database is required.** `DATABASE_URL` is not read by the running application.
 - **Binary uploads are not analyzed.** Only the filename and MIME type are surfaced. No disassembly, no hashing, no sandboxing.
-- **The mockup sandbox is a component preview environment**, not a customer-facing chat UI. Its generated component map (`src/.generated/mockup-components.ts`) is currently empty, so `/preview/<name>` has nothing to render until components are registered.
-- **Automated test suite.** `artifacts/api-server/src/bot/__tests__/` holds a Vitest suite (56 tests) covering sessions and their file persistence, admin checks, owner-only command gating, provider selection, code-file extraction, message formatting, and file uploads. Run it with `pnpm test`.
+- **Automated test suite.** `artifacts/api-server/src/bot/__tests__/` holds a Vitest suite (78 tests) covering sessions and their file persistence, admin checks and stats/logs, owner-only command gating, provider selection, code-file extraction, message formatting, file uploads, and the split bot modules (keyboards, command definitions, button map, session store path). Run it with `pnpm test`.
 - **`/addadmin` is not in the command menu.** It exists as an admin-only handler that adds an ID to the runtime set, but it resets on restart. Add admins to `ADMIN_IDS` instead.
 - **The Telegram command menu does not list admin commands.** Admin commands are reachable by typing them, but only the public commands are registered via `setMyCommands`.
 - **The API has a single route** and no authentication layer.
@@ -543,12 +572,6 @@ The bot is private by default. An administrator must run `/boton` to enable publ
 
 **`pnpm install` fails with `ERR_PNPM_LIFECYCLE_SCRIPT_FAILED`.**
 The root `preinstall` script shells out to `sh`, which is not present on native Windows. Use Git Bash or WSL, or run `pnpm install --ignore-scripts`.
-
-**The mockup sandbox build fails with `Cannot find module '@rollup/rollup-win32-x64-msvc'`.**
-Expected on Windows — `pnpm-workspace.yaml` excludes the Windows Rollup binary. Build the sandbox on Linux/macOS, or build only the API server with `pnpm --filter @workspace/api-server run build`.
-
-**The mockup sandbox shows "No component found".**
-Its generated component map is empty. Register components under `src/components/mockups/` and regenerate `src/.generated/mockup-components.ts`.
 
 **The API server will not start.**
 `PORT` is required. The process throws at boot if it is missing or not a positive number.
