@@ -54,7 +54,7 @@ export const COMMAND_DEFS: CommandDef[] = [
     command: "autoscript",
     regex: /^\/autoscript(?:\s+([\s\S]+))?/,
     hint: `${E.chip} <b>Defensive Automation Scripts — Logs, Alerts, Monitoring</b>\n\nExample:\n<code>/autoscript parse Apache access logs for suspicious requests</code>\n<code>/autoscript triage security alerts from a log file</code>\n<code>/autoscript monitor TLS certificate expiry</code>`,
-    ctx: `Create a complete defensive automation script for the requested task. Provide full working code with: all dependencies, setup instructions, usage examples, and comments explaining how it works. Scripts must be for defence, monitoring, log analysis, or authorised testing of the user\u2019s own systems — never for stealing credentials, hijacking sessions, or attacking others.`,
+    ctx: `Create a complete defensive automation script for the requested task. Provide full working code with: all dependencies, setup instructions, usage examples, and comments explaining how it works. Scripts must be for defence, monitoring, log analysis, or authorised testing of the user's own systems — never for stealing credentials, hijacking sessions, or attacking others.`,
   },
   {
     command: "analyze",
