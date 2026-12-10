@@ -1,6 +1,6 @@
 import type { InlineKeyboardMarkup } from "node-telegram-bot-api";
 import type { AIProvider } from "./ai.js";
-import { E, btn } from "./emojis.js";
+import { E } from "./emojis.js";
 
 // ── Keyboards ────────────────────────────────────────────────────────────────
 
@@ -37,5 +37,3 @@ export function providerBadge(provider: AIProvider): string {
     none:   `${E.warning} <i>No provider available</i>`,
   })[provider];
 }
-
-export { btn };
