@@ -88,7 +88,7 @@ runs on your own server with your own keys — see
 To run it yourself: `pnpm install --frozen-lockfile`, copy `.env.example`
 to `.env`, set `TELEGRAM_BOT_TOKEN`, one provider key and `ADMIN_IDS`,
 then `pnpm --filter @workspace/api-server run dev`. The suite has
-78 automated tests (`pnpm test`).
+80 automated tests (`pnpm test`).
 
 ---
 
@@ -541,7 +541,7 @@ Being explicit about what this build does **not** do:
 - **No database, and only sessions persist.** Conversation sessions are stored in a local JSON file (`data/sessions.json`) and survive restarts. User records, bans, and conversation logs are still in-memory and vanish on restart. There is no database layer: the former `lib/db` Drizzle/PostgreSQL scaffolding (no tables, never imported) was removed.
 - **No database is required.** `DATABASE_URL` is not read by the running application.
 - **Binary uploads are not analyzed.** Only the filename and MIME type are surfaced. No disassembly, no hashing, no sandboxing.
-- **Automated test suite.** `artifacts/api-server/src/bot/__tests__/` holds a Vitest suite (78 tests) covering sessions and their file persistence, admin checks and stats/logs, owner-only command gating, provider selection, code-file extraction, message formatting, file uploads, and the split bot modules (keyboards, command definitions, button map, session store path). Run it with `pnpm test`.
+- **Automated test suite.** `artifacts/api-server/src/bot/__tests__/` holds a Vitest suite (80 tests) covering sessions and their file persistence, admin checks and stats/logs, owner-only command gating, provider selection, code-file extraction, message formatting, file uploads, and the split bot modules (keyboards, command definitions, button map, session store path). Run it with `pnpm test`.
 - **`/addadmin` is not in the command menu.** It exists as an admin-only handler that adds an ID to the runtime set, but it resets on restart. Add admins to `ADMIN_IDS` instead.
 - **The Telegram command menu does not list admin commands.** Admin commands are reachable by typing them, but only the public commands are registered via `setMyCommands`.
 - **The API has a single route** and no authentication layer.
