@@ -18,6 +18,8 @@
 [![Telegram](https://img.shields.io/badge/Telegram-Bot-2AABEE.svg)](https://core.telegram.org/bots)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)
 [![Security](https://img.shields.io/badge/Security-Policy-blue.svg)](SECURITY.md)
+[![CI](https://github.com/MrVempiree/Aureluis-Ai/actions/workflows/ci.yml/badge.svg)](https://github.com/MrVempiree/Aureluis-Ai/actions/workflows/ci.yml)
+[![Changelog](https://img.shields.io/badge/Changelog-CHANGELOG.md-blue.svg)](CHANGELOG.md)
 
 </div>
 
@@ -29,6 +31,7 @@
 - [Demo](#-demo)
 - [Features](#-features)
 - [AI Provider Architecture](#-ai-provider-architecture)
+- [Architecture](#-architecture)
 - [Commands](#-commands)
 - [Administrator Commands](#-administrator-commands)
 - [Code Generation & Downloads](#-code-generation--downloads)
@@ -37,6 +40,7 @@
 - [API Endpoints](#-api-endpoints)
 - [Project Structure](#-project-structure)
 - [Tech Stack](#-tech-stack)
+- [Quickstart](#-quickstart)
 - [Installation](#-installation)
 - [Environment Configuration](#-environment-configuration)
 - [Local Development](#-local-development)
@@ -157,6 +161,33 @@ Output length is capped by mode to stay within Groq's free-tier throughput:
 ### Provider status and live ping
 
 `/status` reports which keys are present. `/ping` sends a real one-word request to every provider and returns online/offline plus latency in milliseconds.
+
+---
+
+## 🏗 Architecture
+
+```mermaid
+flowchart TD
+    TG[Telegram user] -->|long polling| BOT[bot/index.ts<br/>thin wiring]
+    BOT --> BASIC[basicCommands.ts<br/>/start /help /status /ping /mode]
+    BOT --> AICMD[aiCommands.ts<br/>14 AI commands]
+    BOT --> ADMINCMD[adminCommands.ts<br/>admin-only]
+    BOT --> CB[callbacks.ts<br/>inline buttons]
+    BOT --> MSG[messages.ts<br/>uploads + free-form]
+    AICMD --> REPLY[reply.ts<br/>BotContext: access check, send, files]
+    MSG --> REPLY
+    CB --> REPLY
+    REPLY --> AI[ai.ts fallback chain]
+    AI -->|1| GEM[Gemini]
+    AI -->|fail / 429| GROQ[Groq]
+    AI -->|fail / 429| OR[OpenRouter]
+    REPLY --> CF[codeFiles.ts<br/>extract + JSON bundle]
+    MSG --> FR[fileReader.ts<br/>512 KB cap, fence sanitize]
+    REPLY --> SESS[session.ts]
+    SESS --> JSON[(data/sessions.json)]
+    ADMINCMD --> ADM[admin.ts<br/>ADMIN_IDS, bans, stats - in-memory]
+    HEALTH[Express 5] --> HZ[GET /api/healthz]
+```
 
 ---
 
@@ -292,7 +323,7 @@ Aureluis-Ai/
 │   │   │   │   ├── systemPrompt.ts
 │   │   │   │   ├── commands.ts      # Command menu, welcome/help text
 │   │   │   │   ├── admin.ts         # Admin config, user tracking, logs
-│   │   │   │   ├── session.ts       # In-memory sessions
+│   │   │   │   ├── session.ts       # Sessions + JSON-file persistence
 │   │   │   │   ├── fileReader.ts    # Upload handling
 │   │   │   │   ├── codeFiles.ts     # Code extraction + JSON bundle
 │   │   │   │   ├── formatter.ts     # Markdown → Telegram HTML
@@ -327,8 +358,22 @@ Aureluis-Ai/
 | Logging | Pino + pino-http + pino-pretty |
 | Validation | Zod |
 | API codegen | Orval (from `openapi.yaml`) |
-| Database | PostgreSQL + Drizzle ORM *(scaffolding only)* |
+| Persistence | JSON file (`data/sessions.json`, sessions only) |
 | Bundler | esbuild |
+
+---
+
+## ⚡ Quickstart
+
+```bash
+git clone https://github.com/MrVempiree/Aureluis-Ai.git && cd Aureluis-Ai
+pnpm install --frozen-lockfile
+cp .env.example .env   # set TELEGRAM_BOT_TOKEN, ADMIN_IDS, PORT=8080, one provider key
+pnpm --filter @workspace/api-server run dev
+pnpm test              # 80 tests
+```
+
+Requires Node.js 24 and pnpm 10.26.1. Full details: [Installation](#-installation).
 
 ---
 
@@ -369,7 +414,7 @@ cp .env.example .env
 | `GEMINI_API_KEY` | optional | Google Gemini key. |
 | `GROQ_API_KEY` | optional | Groq key. |
 | `OPENROUTER_API_KEY` | optional | OpenRouter key. |
-| `PORT` | ✅ | HTTP port. Defaults to `8080` in local runs; Render sets `10000`. |
+| `PORT` | ✅ | HTTP port. Required — process throws at boot if missing/invalid. Render blueprint sets `10000`; use `8080` locally. |
 | `SESSION_STORE_PATH` | optional | Path of the JSON file sessions persist to. Defaults to `data/sessions.json`. Empty ⇒ memory only. |
 | `NODE_ENV` | optional | `production` in deployed environments. |
 
