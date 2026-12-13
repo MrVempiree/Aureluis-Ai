@@ -18,6 +18,7 @@ Thanks for your interest in improving Aureluis-Ai. This document covers how to g
 - [Adding an AI Provider](#adding-an-ai-provider)
 - [Reporting Security Issues](#reporting-security-issues)
 - [Good First Issues](#good-first-issues)
+- [Releases](#releases)
 
 ---
 
@@ -104,8 +105,8 @@ Your numeric Telegram ID is **not** your username — get it from [@userinfobot]
 # API server + Telegram bot (builds, then starts)
 pnpm --filter @workspace/api-server run dev
 
-# Component preview sandbox
-pnpm --filter @workspace/mockup-sandbox run dev
+# Tests (80, Vitest)
+pnpm test
 
 # Typecheck the whole workspace
 pnpm run typecheck
@@ -120,7 +121,14 @@ The bot uses long polling, so you can develop against real Telegram without a pu
 
 | Area | Path |
 |------|------|
-| Bot startup, command handlers | `artifacts/api-server/src/bot/index.ts` |
+| Bot wiring (thin) | `artifacts/api-server/src/bot/index.ts` |
+| Keyboards + provider badge | `artifacts/api-server/src/bot/keyboards.ts` |
+| AI command definitions / registration | `artifacts/api-server/src/bot/commandDefs.ts`, `aiCommands.ts` |
+| Basic commands (/start /help /status ...) | `artifacts/api-server/src/bot/basicCommands.ts` |
+| Admin command handlers | `artifacts/api-server/src/bot/adminCommands.ts` |
+| Inline buttons | `artifacts/api-server/src/bot/buttonMap.ts`, `callbacks.ts` |
+| Reply/access helpers (BotContext) | `artifacts/api-server/src/bot/reply.ts` |
+| Uploads + free-form messages | `artifacts/api-server/src/bot/messages.ts` |
 | AI providers and fallback | `artifacts/api-server/src/bot/ai.ts` |
 | System prompt | `artifacts/api-server/src/bot/systemPrompt.ts` |
 | Command menu, welcome/help text | `artifacts/api-server/src/bot/commands.ts` |
@@ -131,7 +139,6 @@ The bot uses long polling, so you can develop against real Telegram without a pu
 | Markdown → Telegram HTML | `artifacts/api-server/src/bot/formatter.ts` |
 | Express app and routes | `artifacts/api-server/src/app.ts`, `src/routes/` |
 | OpenAPI contract | `lib/api-spec/openapi.yaml` |
-| Preview sandbox | `artifacts/mockup-sandbox/` |
 
 ---
 
@@ -143,7 +150,7 @@ pnpm run build
 pnpm test
 ```
 
-There is a Vitest suite for the bot (`artifacts/api-server/src/bot/__tests__/`, 56 tests). Run it with `pnpm test` and keep it green; new bot helpers should ship with tests.
+There is a Vitest suite for the bot (`artifacts/api-server/src/bot/__tests__/`, 80 tests (12 files)). Run it with `pnpm test` and keep it green; new bot helpers should ship with tests.
 
 If you modify `lib/api-spec/openapi.yaml` or the generated API clients, regenerate them:
 
@@ -172,7 +179,7 @@ Then open a pull request against `main`.
 
 - **What** changed and **why**.
 - **How** you verified it (commands run and their results).
-- **Screenshots** for UI changes in the mockup sandbox.
+- **Terminal output / Telegram screenshots** for behaviour changes.
 - **Breaking changes**, especially to environment variables or the API contract.
 - Anything you deliberately did **not** do.
 
@@ -207,7 +214,7 @@ Providers are defined in `artifacts/api-server/src/bot/ai.ts`. A new provider ne
 3. An entry in the `providers` array in `askAI()` — **order matters**, since that array is the fallback chain.
 4. A status flag in `getProviderStatus()` so `/status` reports it.
 5. A ping entry in `pingProviders()` so `/ping` tests it.
-6. A badge in `providerBadge()` in `bot/index.ts` so replies show which provider answered.
+6. A badge in `providerBadge()` in `bot/keyboards.ts` so replies show which provider answered.
 7. A new environment variable in `.env.example`, documented in the README, and added to `render.yaml` as an optional secret.
 
 ---
@@ -230,6 +237,13 @@ Looking for something to start on? These are all real, self-contained improvemen
 - **Add persistent storage for bans, user records and logs.** Conversation sessions already persist to a local JSON file; bans, user records and conversation logs are still in-memory. Designing a real persistence layer for those would be a substantial but valuable contribution.
 
 ---
+
+## Releases
+
+Maintainer tags SemVer releases (v0.1.0 first). Update CHANGELOG.md
+[Unreleased] in the same PR as any user-facing change; maintainer moves
+it under the version heading when tagging. Root package.json version
+matches the latest tag.
 
 ## Questions?
 
